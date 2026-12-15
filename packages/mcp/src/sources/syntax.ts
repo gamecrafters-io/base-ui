@@ -52,7 +52,10 @@ export const titleize = (name: string): string => {
         .trim();
 };
 
-// Whether a source reaches for a name, which is as much as can be told without resolving it
+// Whether a source reaches for a name, which is as much as can be told without resolving it. A
+// name read off something else after a dot, as a part is read off its component, is that one's
+// rather than whatever was imported under the same name, so it is passed over. A spread still
+// reaches for what it spreads, so only a dot standing on its own rules a name out
 export const mentions = (source: string, name: string): boolean => {
-    return new RegExp(`\\b${name}\\b`).test(source);
+    return new RegExp(`(?<![^.]\\.)\\b${name}\\b`).test(source);
 };

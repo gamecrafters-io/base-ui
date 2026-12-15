@@ -4,6 +4,7 @@ import { readStories } from "./stories";
 const source = `import * as React from "react";
 import type { StoryFn, Meta } from "@storybook/react-vite";
 import { AddRegular } from "@gamecrafters/base-ui-icons";
+import { Button } from "../button";
 import { Stack } from "../stack";
 import { Thing } from ".";
 import type { ThingProps } from "./Thing.types";
@@ -45,6 +46,15 @@ export const LabelScale: StoryFn<typeof Thing> = () => (
         ))}
     </Stack>
 );
+
+// Its Own Button
+export const OwnButton: StoryFn<typeof Thing> = () => (
+    <Thing>
+        {[...LABELS].map((label) => (
+            <Thing.Button key={label}>{label}</Thing.Button>
+        ))}
+    </Thing>
+);
 `;
 
 const read = () => readStories("Thing.stories.tsx", source, "@gamecrafters/base-ui/react");
@@ -59,7 +69,11 @@ const example = (title: string) => {
 
 describe("readStories", () => {
     it("reads a story as an example and leaves the playground out of them", () => {
-        expect(read().examples.map((one) => one.title)).toEqual(["The Plain One", "Label Scale"]);
+        expect(read().examples.map((one) => one.title)).toEqual([
+            "The Plain One",
+            "Label Scale",
+            "Its Own Button",
+        ]);
     });
 
     it("titles a story from the comment above it, and from its name otherwise", () => {
@@ -97,6 +111,16 @@ describe("readStories", () => {
         expect(example("Label Scale").source).toContain('const LABELS = ["one", "two"];');
         expect(example("Label Scale").source).not.toContain("unused");
         expect(example("The Plain One").source).not.toContain("LABELS");
+    });
+
+    it("passes over an import whose name the example only reads off something else", () => {
+        const { source: written } = example("Its Own Button");
+        expect(written).toContain("<Thing.Button key={label}>");
+        expect(written).toContain('import { Thing } from "@gamecrafters/base-ui/react";');
+    });
+
+    it("still brings along a declaration the example spreads", () => {
+        expect(example("Its Own Button").source).toContain('const LABELS = ["one", "two"];');
     });
 
     it("reads what the playground says about a prop", () => {
