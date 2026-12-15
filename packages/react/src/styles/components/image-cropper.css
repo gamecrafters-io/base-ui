@@ -1,0 +1,332 @@
+@layer components {
+    /* Where the selection stands and how the image is drawn are carried in these, set by the
+       cropper as they change. The fallbacks here leave the image drawn plainly and the selection
+       folded away to nothing until the cropper has measured itself */
+    .image-cropper {
+        --image-cropper-crop-x: 0px;
+        --image-cropper-crop-y: 0px;
+        --image-cropper-crop-width: 0px;
+        --image-cropper-crop-height: 0px;
+        --image-cropper-zoom: 1;
+        --image-cropper-rotation: 0deg;
+        --image-cropper-offset-x: 0px;
+        --image-cropper-offset-y: 0px;
+        --image-cropper-transform: none;
+
+        /* What the image outside the selection is shaded with, and what the lines and handles over
+           it are drawn in. Each is drawn against the picture rather than the page, so neither
+           changes with the theme */
+        --image-cropper-scrim-color: color-mix(
+            in srgb,
+            var(--background-color-black) 50%,
+            transparent
+        );
+        --image-cropper-line-color: color-mix(
+            in srgb,
+            var(--foreground-color-white) 70%,
+            transparent
+        );
+        --image-cropper-grid-color: color-mix(
+            in srgb,
+            var(--foreground-color-white) 40%,
+            transparent
+        );
+        --image-cropper-handle-color: var(--foreground-color-white);
+
+        /* How long each arm of a handle's mark runs and how thick it is drawn, and how much room
+           round it a press still takes hold of the handle in */
+        --image-cropper-handle-size: var(--base-size-16);
+        --image-cropper-handle-thickness: var(--border-width-thicker);
+        --image-cropper-handle-hit-size: var(--base-size-24);
+
+        display: flex;
+        flex-direction: column;
+        gap: var(--stack-gap-condensed);
+        inline-size: var(--overlay-width-medium);
+        max-inline-size: 100%;
+    }
+
+    /* The image is laid out across the viewport's width at its own proportions, which is what
+       sets how tall the viewport stands, so the image's box and the viewport's are one and the
+       same. The selection is measured, and the crop cut out, against that box */
+    .image-cropper-viewport {
+        position: relative;
+        overflow: hidden;
+        background-color: var(--background-color-inset);
+        border-radius: var(--border-radius-medium);
+        /* A finger on the viewport pans the image or moves the selection rather than scrolling the
+           page, and two of them zoom the image rather than the page */
+        touch-action: none;
+        user-select: none;
+
+        /* Beneath a fixed selection the image is the only thing there is to take hold of */
+        &[data-fixed] {
+            cursor: grab;
+        }
+
+        &[data-panning] {
+            cursor: grabbing;
+        }
+    }
+
+    .image-cropper-image {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        /* Stretched rather than fitted, were it ever laid out at other proportions, since the crop
+           is read off the box it is laid out in */
+        object-fit: fill;
+        /* Drawn about its own middle through the transform the crop is cut out with. It is not
+           eased into place, since a wheel or a trackpad zooms it many times a second and an image
+           easing after each of them would trail behind the hand */
+        transform: var(--image-cropper-transform);
+        transform-origin: center;
+        will-change: transform;
+        /* The viewport behind the image is what is pressed to pan it */
+        pointer-events: none;
+        user-select: none;
+    }
+
+    /* The selection is positioned from the viewport's top-left corner whichever way the page
+       reads, since that is where the cropper measures it from */
+    .image-cropper-selection {
+        position: absolute;
+        top: var(--image-cropper-crop-y);
+        left: var(--image-cropper-crop-x);
+        box-sizing: border-box;
+        width: var(--image-cropper-crop-width);
+        height: var(--image-cropper-crop-height);
+        border: var(--border-width-thin) solid var(--image-cropper-line-color);
+        /* Everything outside the selection is shaded out by a shadow spread far enough to cover
+           any viewport. The viewport cuts it off at its edges, and a round selection carries the
+           shading round with it */
+        box-shadow: 0 0 0 9999px var(--image-cropper-scrim-color);
+        cursor: move;
+        touch-action: none;
+
+        /* Nothing is drawn until the cropper knows where the selection stands, so it does not
+           flash up in the corner first */
+        &:not([data-measured]) {
+            visibility: hidden;
+        }
+
+        &[data-shape="circle"] {
+            border-radius: 50%;
+        }
+
+        /* A fixed selection stands still while the image is dragged about beneath it */
+        &[data-fixed] {
+            cursor: grab;
+        }
+
+        &[data-panning] {
+            cursor: grabbing;
+        }
+
+        /* Drawn inside the selection, since a ring drawn outside it would be cut off by the
+           viewport wherever the selection meets its edge. The picture beneath can be any colour,
+           the focus colour included, so a white ring is laid inside it to stand it apart from
+           whatever it is drawn over */
+        &:focus-visible {
+            outline: var(--focus-outline-width) solid var(--focus-outline-color);
+            outline-offset: calc(var(--focus-outline-width) * -1);
+            box-shadow:
+                0 0 0 9999px var(--image-cropper-scrim-color),
+                inset 0 0 0 calc(var(--focus-outline-width) * 2) var(--foreground-color-white);
+        }
+
+        /* Forced colours take the shading away, so the selection is drawn out in the system's
+           own highlight instead, thick enough to be found over any picture */
+        @media (forced-colors: active) {
+            border: var(--border-width-thick) solid Highlight;
+        }
+    }
+
+    /* Each handle is a patch of room centred on the edge or corner it takes hold of, larger than
+       the mark it draws there so that it can be found by a finger */
+    .image-cropper-handle {
+        position: absolute;
+        width: var(--image-cropper-handle-hit-size);
+        height: var(--image-cropper-handle-hit-size);
+        translate: -50% -50%;
+        touch-action: none;
+
+        /* The mark is drawn in borders, which forced colours draw in the system's own colour
+           rather than taking away */
+        &::before {
+            content: "";
+            position: absolute;
+            box-sizing: border-box;
+            width: var(--image-cropper-handle-size);
+            height: var(--image-cropper-handle-size);
+            border: 0 solid var(--image-cropper-handle-color);
+            /* Keeps a white mark standing out against a pale picture */
+            filter: drop-shadow(0 0 var(--border-width-thin) var(--image-cropper-scrim-color));
+        }
+
+        /* The corners stand over the edges where the two meet, so a press near a corner takes
+           hold of the corner. Each draws a bracket running in along both its sides */
+        &[data-position="nw"] {
+            z-index: 1;
+            top: 0;
+            left: 0;
+            cursor: nwse-resize;
+
+            &::before {
+                top: 50%;
+                left: 50%;
+                border-top-width: var(--image-cropper-handle-thickness);
+                border-left-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="ne"] {
+            z-index: 1;
+            top: 0;
+            left: 100%;
+            cursor: nesw-resize;
+
+            &::before {
+                top: 50%;
+                right: 50%;
+                border-top-width: var(--image-cropper-handle-thickness);
+                border-right-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="se"] {
+            z-index: 1;
+            top: 100%;
+            left: 100%;
+            cursor: nwse-resize;
+
+            &::before {
+                right: 50%;
+                bottom: 50%;
+                border-right-width: var(--image-cropper-handle-thickness);
+                border-bottom-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="sw"] {
+            z-index: 1;
+            top: 100%;
+            left: 0;
+            cursor: nesw-resize;
+
+            &::before {
+                bottom: 50%;
+                left: 50%;
+                border-bottom-width: var(--image-cropper-handle-thickness);
+                border-left-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        /* The edges take hold of nearly the whole of their side, and each draws a bar at its
+           middle */
+        &[data-position="n"],
+        &[data-position="s"] {
+            left: 50%;
+            width: 96%;
+            cursor: ns-resize;
+
+            &::before {
+                left: 50%;
+                height: 0;
+                translate: -50% 0;
+            }
+        }
+
+        &[data-position="e"],
+        &[data-position="w"] {
+            top: 50%;
+            height: 96%;
+            cursor: ew-resize;
+
+            &::before {
+                top: 50%;
+                width: 0;
+                translate: 0 -50%;
+            }
+        }
+
+        &[data-position="n"] {
+            top: 0;
+
+            &::before {
+                top: 50%;
+                border-top-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="s"] {
+            top: 100%;
+
+            &::before {
+                bottom: 50%;
+                border-bottom-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="e"] {
+            left: 100%;
+
+            &::before {
+                right: 50%;
+                border-right-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        &[data-position="w"] {
+            left: 0;
+
+            &::before {
+                left: 50%;
+                border-left-width: var(--image-cropper-handle-thickness);
+            }
+        }
+
+        /* A selection that cannot be resized has nothing for a handle to take hold of */
+        &[data-fixed] {
+            display: none;
+        }
+
+        @media (forced-colors: active) {
+            &::before {
+                border-color: Highlight;
+            }
+        }
+    }
+
+    /* The lines that cut the selection into thirds, drawn only while something is being moved
+       against them */
+    .image-cropper-grid {
+        position: absolute;
+        border: 0 solid var(--image-cropper-grid-color);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--motion-transition-hover);
+
+        &[data-axis="horizontal"] {
+            inset: 33.33% 0;
+            border-top-width: var(--border-width-thin);
+            border-bottom-width: var(--border-width-thin);
+        }
+
+        &[data-axis="vertical"] {
+            inset: 0 33.33%;
+            border-right-width: var(--border-width-thin);
+            border-left-width: var(--border-width-thin);
+        }
+
+        &[data-dragging],
+        &[data-panning],
+        &[data-pinching] {
+            opacity: 1;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            transition: none;
+        }
+    }
+}

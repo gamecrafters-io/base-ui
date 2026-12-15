@@ -62,6 +62,7 @@ import {
     HoverCard,
     IconButton,
     Image,
+    ImageCropper,
     InlineEdit,
     InlineMessage,
     Installation,
@@ -237,6 +238,7 @@ const Router = () => (
                 <Route path="components/hover-card" element={<HoverCard />} />
                 <Route path="components/icon-button" element={<IconButton />} />
                 <Route path="components/image" element={<Image />} />
+                <Route path="components/image-cropper" element={<ImageCropper />} />
                 <Route path="components/inline-edit" element={<InlineEdit />} />
                 <Route path="components/inline-message" element={<InlineMessage />} />
                 <Route path="components/json-tree-view" element={<JSONTreeView />} />
